@@ -1,21 +1,21 @@
 # PiPCove
 
-PiPCove adds a **Picture-in-Picture** button to Netflix in desktop Chrome. Watch in a floating window with play/pause, volume, a seek slider, ±10-second jumps, and centered text subtitles. When Netflix starts the next episode in the same tab, the floating player follows it.
+PiPCove opens Netflix in a floating window from Chrome’s **Control your music, videos and more** menu. The floating player has play/pause, volume, a seek slider, ±10-second jumps, and centered text subtitles. When Netflix starts the next episode in the same tab, the floating player follows it.
 
 ## Install
 
 1. Download `PiPCove-<version>.zip` from [Releases](https://github.com/Astr02430/pipcove/releases) and extract it.
 2. Open `chrome://extensions`, turn on **Developer mode**, and choose **Load unpacked**.
 3. Select the extracted folder that contains `manifest.json`.
-4. Refresh Netflix, start playing a title, and click **PiP** near the top-right of the player. Use Netflix’s own subtitle menu to choose a track.
+4. Refresh Netflix and start playing a title. In Chrome’s toolbar, open **Control your music, videos and more**, then choose **Enter picture-in-picture** on the Netflix card. If the button is missing, pause and resume playback, then reopen the menu. Use Netflix’s subtitle menu to choose a track.
 
 PiPCove requires Chrome 116 or later and access to Netflix through your usual account. If Netflix reloads the full page, use the PiP button again. Netflix’s player interface can change, which may affect the seek slider or episode handoff.
 
 ## Change or build it locally
 
-Load the repository’s `extension/` directory as an unpacked extension. Edit `button.css` for the page button, `player.js` for the floating player, or `manifest.json` for extension metadata. Reload the extension and refresh Netflix after an edit.
+Load the repository’s `extension/` directory as an unpacked extension. Edit `player.js` for the Chrome media action and floating player, or `manifest.json` for extension metadata. Reload the extension and refresh Netflix after an edit.
 
-For a release, increment the version in `extension/manifest.json` and create a ZIP of the contents of `extension/` so that `manifest.json` is at the archive root. Upload that ZIP to the GitHub Release and to the same Chrome Web Store item when publishing an update.
+For a release, increment the version in `extension/manifest.json` and create a ZIP of the contents of `extension/` plus the repository’s `LICENSE` file. Keep `manifest.json` at the archive root. Attach the ZIP to the GitHub Release and use the same Chrome Web Store item when publishing a store update.
 
 ## Privacy
 
