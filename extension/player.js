@@ -1,29 +1,10 @@
 (() => {
-  const entryId = 'floating-player-netflix-entry';
   const playerSelector = '.watch-video--player-view, [data-uia="player"]';
-  if (document.getElementById(entryId)) return;
-
-  const entry = document.createElement('div');
-  entry.id = entryId;
-  entry.hidden = true;
-
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.setAttribute('aria-pressed', 'false');
-  const icon = document.createElement('span');
-  icon.className = 'floating-player-icon';
-  icon.setAttribute('aria-hidden', 'true');
-  const label = document.createElement('span');
-  button.append(icon, label);
-
-  const status = document.createElement('span');
-  status.setAttribute('role', 'status');
-  status.hidden = true;
-  entry.append(button, status);
-
+  const mediaSession = navigator.mediaSession;
+  const pictureInPicture = window.documentPictureInPicture;
+  if (!mediaSession || !pictureInPicture) return;
   let opening = false;
-  let entryFrame;
-  let watchPath;
+  let registered = false;
 
   function findWatchVideo() {
     const player = document.querySelector(playerSelector);
@@ -32,108 +13,60 @@
     return videos.find(video => !video.paused) ?? videos[0];
   }
 
-  function updateEntry() {
-    entryFrame = undefined;
-    const path = location.pathname;
-    if (watchPath !== path) {
-      watchPath = path;
-      status.hidden = true;
-    }
-
-    const pipOpen = Boolean(window.documentPictureInPicture?.window);
-    entry.hidden = !path.startsWith('/watch/') && !pipOpen;
-    if (entry.hidden) return;
-
-    const host = document.fullscreenElement ?? document.body;
-    if (entry.parentElement !== host) host.append(entry);
-
-    const text = pipOpen ? 'Close PiP' : 'PiP';
-    if (label.textContent !== text) label.textContent = text;
-    button.setAttribute('aria-pressed', String(pipOpen));
-    button.setAttribute('aria-label', pipOpen ? 'Close Picture-in-Picture' : 'Open Picture-in-Picture');
-    button.disabled = opening || (!pipOpen && !findWatchVideo());
-    button.title = button.disabled && !opening ? 'Waiting for the Netflix player' : button.getAttribute('aria-label');
-  }
-
-  function scheduleEntry() {
-    if (entryFrame === undefined) entryFrame = requestAnimationFrame(updateEntry);
-  }
-
-  button.addEventListener('click', async () => {
-    const currentWindow = window.documentPictureInPicture?.window;
-    if (currentWindow) {
-      currentWindow.close();
-      scheduleEntry();
-      return;
-    }
-    if (opening) return;
+  async function enterFromMediaControls(details) {
+    if (details?.reason === 'contentoccluded' || opening || pictureInPicture.window ||
+        !location.pathname.startsWith('/watch/')) return;
+    const video = findWatchVideo();
+    if (!video) return;
 
     opening = true;
-    status.hidden = true;
-    button.disabled = true;
     try {
-      const pip = await openFloatingPlayer();
-      pip.addEventListener('pagehide', scheduleEntry, { once: true });
+      await openFloatingPlayer(video);
     } catch (error) {
-      if (error.name === 'NotAllowedError') {
-        status.textContent = 'Exit fullscreen and click PiP again.';
-      } else {
-        status.textContent = error.message || 'Picture-in-Picture could not open.';
-      }
-      status.hidden = false;
       console.warn('PiPCove could not open.', error);
     } finally {
       opening = false;
-      scheduleEntry();
     }
-  });
+  }
 
-  document.addEventListener('fullscreenchange', scheduleEntry);
-  document.addEventListener('loadedmetadata', scheduleEntry, true);
-  document.addEventListener('playing', scheduleEntry, true);
-  window.addEventListener('popstate', scheduleEntry);
-  new MutationObserver(scheduleEntry).observe(document.documentElement, { childList: true, subtree: true });
-  document.body.append(entry);
-  scheduleEntry();
-
-  async function openFloatingPlayer() {
-    const pictureInPicture = window.documentPictureInPicture;
-    if (!pictureInPicture) throw new Error('This browser does not support Document Picture-in-Picture.');
-
-    let pip = pictureInPicture.window;
-    if (pip?.document.getElementById('netflix-pip-controls')) return pip;
-
-    let video = pip
-      ? pip.document.querySelector('video')
-      : findWatchVideo();
-    if (!video) throw new Error('Open a Netflix title and wait for the video to load.');
-
-    let stage = video;
-    let returnPoint;
-    if (pip) {
-      while (stage.parentElement !== pip.document.body) stage = stage.parentElement;
-    } else {
-      stage = findCaptionedStage(video) ?? video.closest(playerSelector);
-      if (!stage) throw new Error('The Netflix player is still loading. Try PiP again in a moment.');
-
-      pip = await pictureInPicture.requestWindow({ width: 640, height: 424 });
-      for (const sheet of document.querySelectorAll('style, link[rel="stylesheet"]')) {
-        const copy = sheet.cloneNode(true);
-        if (sheet.tagName === 'LINK') copy.href = sheet.href;
-        pip.document.head.append(copy);
-      }
-      returnPoint = document.createComment('Return Netflix player here');
+  function updateMediaAction() {
+    const available = location.pathname.startsWith('/watch/') &&
+      Boolean(pictureInPicture.window || findWatchVideo());
+    if (available === registered) return;
+    try {
+      mediaSession.setActionHandler('enterpictureinpicture', available ? enterFromMediaControls : null);
+      registered = available;
+    } catch (error) {
+      console.warn('PiPCove could not register the Chrome media control.', error);
+      document.removeEventListener('playing', updateMediaAction, true);
+      document.removeEventListener('loadedmetadata', updateMediaAction, true);
+      window.navigation?.removeEventListener('currententrychange', updateMediaAction);
     }
+  }
 
+  document.addEventListener('playing', updateMediaAction, true);
+  document.addEventListener('loadedmetadata', updateMediaAction, true);
+  window.navigation?.addEventListener('currententrychange', updateMediaAction);
+  updateMediaAction();
+
+  async function openFloatingPlayer(video) {
+    const pip = await pictureInPicture.requestWindow({ width: 640, height: 424 });
+    if (!video.isConnected || !location.pathname.startsWith('/watch/')) {
+      pip.close();
+      return;
+    }
     const doc = pip.document;
     let episodePath = location.pathname;
+    let sourcePlayer;
+    let returnPoint;
+    let originalStyle;
 
     function findCaptionedStage(media) {
       const body = media.ownerDocument.body;
       for (let ancestor = media.parentElement; ancestor && ancestor !== body; ancestor = ancestor.parentElement) {
-        if (ancestor.querySelector('.player-timedtext')) return ancestor;
+        if (ancestor.matches(playerSelector) || ancestor.querySelector('.player-timedtext')) return ancestor;
       }
-      return undefined;
+      return media.parentElement;
     }
 
     const stylesheet = new pip.CSSStyleSheet();
@@ -148,19 +81,13 @@
       }
       body > [data-netflix-pip-stage] {
         grid-area: 1 / 1;
-        position: relative !important;
-        inset: auto !important;
-        width: 100% !important;
-        height: 100% !important;
+        display: block;
+        width: 100%;
+        height: 100%;
         min-width: 0;
         min-height: 0;
-        margin: 0 !important;
-        overflow: hidden;
-        box-sizing: border-box;
-        isolation: isolate;
-      }
-      body > [data-netflix-pip-pinned] .player-timedtext {
-        opacity: 0 !important;
+        object-fit: contain;
+        background: #000;
       }
       #netflix-pip-captions {
         grid-area: 1 / 1;
@@ -341,7 +268,7 @@
     let handoffFrame;
 
     function updateTitle() {
-      const source = document.querySelector('[data-uia="video-title"]') ?? doc.querySelector('[data-uia="video-title"]');
+      const source = document.querySelector('[data-uia="video-title"]');
       const text = source?.innerText?.replace(/\s+/g, ' ').trim() ?? '';
       if (titleLabel.textContent !== text) titleLabel.textContent = text;
       titleLabel.hidden = !text;
@@ -349,9 +276,9 @@
 
     function syncCaptions() {
       captionFrame = undefined;
-      const source = stage.querySelector('.player-timedtext');
+      const source = sourcePlayer?.querySelector('.player-timedtext');
       let captionText = '';
-      if (source?.getClientRects().length && pip.getComputedStyle(source).visibility === 'visible' &&
+      if (source?.getClientRects().length && window.getComputedStyle(source).visibility === 'visible' &&
           !source.querySelector('img, canvas, svg')) {
         const cues = [...source.querySelectorAll('.player-timedtext-text-container')]
           .filter(cue => cue.getClientRects().length);
@@ -360,7 +287,6 @@
 
       if (captions.textContent !== captionText) captions.textContent = captionText;
       captions.hidden = !captionText;
-      stage.toggleAttribute('data-netflix-pip-pinned', Boolean(captionText));
     }
 
     function scheduleCaptions() {
@@ -372,7 +298,7 @@
     function watchCaptions() {
       captionObserver.disconnect();
       pip.cancelAnimationFrame(captionFrame);
-      captionObserver.observe(stage, {
+      captionObserver.observe(sourcePlayer, {
         subtree: true,
         childList: true,
         characterData: true,
@@ -572,44 +498,21 @@
     function followPlayback() {
       handoffFrame = undefined;
       updateTitle();
-
-      const inWindow = findPlayingVideo(stage);
-      if (inWindow) {
-        video = inWindow;
-        episodePath = location.pathname;
-        bindVideo();
-        scheduleCaptions();
-        return;
-      }
-
       if (!location.pathname.startsWith('/watch/')) return;
       if (episodePath === location.pathname && !video.ended && !video.paused &&
-          video.isConnected && (!returnPoint || returnPoint.isConnected)) return;
+          video.isConnected && returnPoint.isConnected) return;
 
       const watchPlayer = document.querySelector(playerSelector);
       const nextVideo = (watchPlayer && findPlayingVideo(watchPlayer)) || findPlayingVideo(document);
       if (!nextVideo) return;
-      const nextStage = findCaptionedStage(nextVideo) ?? nextVideo.closest(playerSelector);
-      if (!nextStage) return;
 
       mediaListeners.abort();
       if (!video.paused && !video.ended) video.pause();
       captionObserver.disconnect();
-      stage.removeAttribute('data-netflix-pip-stage');
-      stage.removeAttribute('data-netflix-pip-pinned');
-      stage.remove();
-      returnPoint?.remove();
-
-      stage = nextStage;
-      video = nextVideo;
-      episodePath = location.pathname;
-      returnPoint = document.createComment('Return Netflix player here');
-      stage.before(returnPoint);
-      stage.setAttribute('data-netflix-pip-stage', '');
-      doc.body.insertBefore(stage, captions);
-      bindVideo();
-      watchCaptions();
-      updateTitle();
+      restoreVideoStyling();
+      video.remove();
+      returnPoint.remove();
+      attachVideo(nextVideo);
     }
 
     function findPlayingVideo(source) {
@@ -627,7 +530,27 @@
 
     const episodeObserver = new pip.MutationObserver(scheduleHandoff);
 
-    stage.setAttribute('data-netflix-pip-stage', '');
+    function attachVideo(nextVideo) {
+      video = nextVideo;
+      episodePath = location.pathname;
+      sourcePlayer = findCaptionedStage(video);
+      returnPoint = document.createComment('Return Netflix video here');
+      originalStyle = video.getAttribute('style');
+      video.before(returnPoint);
+      video.removeAttribute('style');
+      video.setAttribute('data-netflix-pip-stage', '');
+      doc.body.prepend(video);
+      bindVideo();
+      watchCaptions();
+      updateTitle();
+    }
+
+    function restoreVideoStyling() {
+      video.removeAttribute('data-netflix-pip-stage');
+      if (originalStyle === null) video.removeAttribute('style');
+      else video.setAttribute('style', originalStyle);
+    }
+
     doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, stylesheet];
     pip.addEventListener('pagehide', () => {
       pip.clearTimeout(seekTimeout);
@@ -636,25 +559,22 @@
       captionObserver.disconnect();
       episodeObserver.disconnect();
       listeners.abort();
-      mediaListeners.abort();
-      stage.removeAttribute('data-netflix-pip-stage');
-      stage.removeAttribute('data-netflix-pip-pinned');
-      if (returnPoint?.isConnected) returnPoint.replaceWith(stage);
+      mediaListeners?.abort();
+      if (returnPoint) {
+        restoreVideoStyling();
+        if (returnPoint.isConnected) returnPoint.replaceWith(video);
+      }
+      updateMediaAction();
     }, { once: true });
 
-    if (returnPoint) {
-      stage.before(returnPoint);
-      doc.body.append(stage);
-    }
     doc.body.append(captions, bar);
-    bindVideo();
-    watchCaptions();
-    updateTitle();
-
     document.addEventListener('playing', onPlaying, { ...options, capture: true });
-    doc.addEventListener('playing', onPlaying, { ...options, capture: true });
     episodeObserver.observe(document.body, { childList: true, characterData: true, subtree: true });
-    episodeObserver.observe(doc.body, { childList: true, subtree: true });
-    return pip;
+    try {
+      attachVideo(video);
+    } catch (error) {
+      pip.close();
+      throw error;
+    }
   }
 })();
