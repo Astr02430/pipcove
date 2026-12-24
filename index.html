@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>PiPCove · Floating player demo</title>
+  <link rel='stylesheet' href='player-controls.css'>
+  <link rel='stylesheet' href='demo.css'>
+  <script src="demo.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="wordmark" href="#top"><span class="brand-mark" aria-hidden="true"></span>PiPCove</a>
+    <nav aria-label="Demo links">
+      <a href="#shortcuts">Keyboard shortcuts</a>
+      <a href="https://github.com/Astr02430/pipcove#install">Install PiPCove</a>
+    </nav>
+  </header>
+  <main id="top">
+    <div class="story">
+      <section class="hero" aria-labelledby="main-title">
+        <p class="eyebrow">Interactive player demo</p>
+        <h1 id="main-title">Keep watching.<br>Keep scrolling.</h1>
+        <p>Try PiPCove’s floating player with two short, silent landscape clips. Drag it, resize it, and watch the next episode take over. No extension or Netflix account needed.</p>
+        <button type="button" class="primary" id="start-demo">Play demo</button>
+      </section>
+      <section class="story-section">
+        <h2>Make room for what you’re doing</h2>
+        <p>Drag the PiPCove label to move the player. Resize it from the right edge, bottom edge, or lower-right corner. Scroll this page to see the player stay in place.</p>
+      </section>
+      <section class="story-section">
+        <h2>Watch the next episode take over</h2>
+        <p>Let the first clip finish, or choose <strong>Next episode</strong>. The player keeps its position, size, and captions setting between clips.</p>
+        <div class="demo-actions">
+          <button type="button" class="primary" id="next">Next episode</button>
+          <button type="button" id="captions-toggle" aria-label="Captions" aria-pressed="true">Captions on</button>
+          <span id="sequence">Episode 1 of 2</span>
+        </div>
+      </section>
+      <section id="shortcuts" class="story-section">
+        <h2>Keyboard shortcuts</h2>
+        <dl class="key-list">
+          <div><dt>Play or pause</dt><dd><kbd>Space</kbd> <span>or</span> <kbd>K</kbd></dd></div>
+          <div><dt>Skip 10 seconds</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div>
+          <div><dt>Volume</dt><dd><kbd>↑</kbd> <kbd>↓</kbd> <kbd>M</kbd> to mute</dd></div>
+          <div><dt>Toggle captions</dt><dd><kbd>C</kbd></dd></div>
+          <div><dt>Next episode</dt><dd><kbd>N</kbd></dd></div>
+          <div><dt>Move or resize</dt><dd><kbd>Tab</kbd> to the handle, then use the arrow keys</dd></div>
+        </dl>
+      </section>
+      <footer class="credits">
+        <a href="https://github.com/Astr02430/pipcove">PiPCove on GitHub</a>
+        <a href="./Privacy-Policy.html">Privacy policy</a><br>
+        Photographs sourced from the National Park Service.
+        <a href="https://www.nps.gov/places/000/snake-river-overlook.htm">Tetons and the Snake River by Ansel Adams</a>
+        <a href="https://www.nps.gov/places/crater-lake.htm">Crater Lake by Greg Shiffer</a>
+      </footer>
+    </div>
+    <section class="floating" id="pipcove-window" data-frameless aria-label="PiPCove floating player">
+      <video id="clip" data-netflix-pip-stage playsinline preload="auto" poster="tetons.jpg" src="tetons.mp4"></video>
+      <header class="pip-window-header">
+        <span id="move" class="pip-drag-handle" tabindex="0" title="Drag to move PiP" aria-label="Move player using arrow keys">PiPCove demo</span>
+        <button type="button" id="return-to-demo" data-return aria-label="Back to demo" title="Back to demo"></button>
+        <button type="button" id="close-player" aria-label="Close player" title="Close player"></button>
+      </header>
+      <div id="netflix-pip-controls" role="group" aria-label="Playback controls">
+        <div class="pip-playback-slot">
+          <div class="pip-playback">
+            <button type="button" id="rewind" aria-label="Rewind 10 seconds" title="Rewind 10 seconds">−10s</button>
+            <button type="button" id="stage-play" class="pip-play" aria-label="Play" title="Play">▶</button>
+            <button type="button" id="forward" aria-label="Fast forward 10 seconds" title="Fast forward 10 seconds">+10s</button>
+          </div>
+        </div>
+        <div id="netflix-pip-captions" dir="auto"></div>
+        <div class="pip-footer">
+          <input type="range" class="pip-seek" id="seek" aria-label="Seek" min="0" max="18" value="0" step="0.1">
+          <span class="pip-position" id="time" aria-hidden="true">0:00 / 0:18</span>
+          <span class="pip-title" id="episode">Ep. 1 · Snake River Overlook</span>
+          <div class="pip-volume">
+            <button type="button" id="mute" aria-label="Mute" title="Mute">On</button>
+            <div class="pip-volume-panel">
+              <input type="range" class="pip-volume-range" id="volume" aria-label="Volume" aria-orientation="vertical" min="0" max="100" value="100">
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="pip-resize-edge" data-axis="x"></div>
+      <div class="pip-resize-edge" data-axis="y"></div>
+      <button type="button" id="resize" class="pip-resize-edge" data-axis="both" title="Drag to resize" aria-label="Resize player with the arrow keys"></button>
+      <p class="sr-only" id="announcement" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>

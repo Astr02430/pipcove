@@ -1,0 +1,3 @@
+windows/native-host.json
+windows/*.exe
+windows/*.pdb

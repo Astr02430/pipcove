@@ -1,0 +1,380 @@
+/* PiPCove 0.1.13 player stylesheet from the Windows preview. Demo sizing lives in demo.css. */
+body:has(> #pipcove-window) {
+  overflow: hidden;
+  margin: 0;
+  background: #000;
+}
+#pipcove-window {
+  --pip-gutter: clamp(10px, 2.4vw, 16px);
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: 0 0 clamp(10px, 2.2vw, 14px) clamp(10px, 2.2vw, 14px);
+  background: #000;
+}
+#pipcove-window[data-frameless] {
+  --pip-header-height: 36px;
+  border-radius: clamp(10px, 2.2vw, 14px);
+}
+.pip-window-header:not([hidden]) {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--pip-header-height);
+  padding: 0 var(--pip-gutter);
+  color: #fff;
+  font: 600 12px system-ui, sans-serif;
+  text-shadow: 0 1px 3px #000, 0 0 8px #000;
+  pointer-events: none;
+}
+.pip-window-header > span {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  margin-inline-end: auto;
+  pointer-events: auto;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.pip-window-header > span:active { cursor: grabbing; }
+.pip-window-header button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0;
+}
+.pip-window-header button::before {
+  content: '';
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  clip-path: polygon(19% 12%, 50% 43%, 81% 12%, 88% 19%, 57% 50%, 88% 81%,
+    81% 88%, 50% 57%, 19% 88%, 12% 81%, 43% 50%, 12% 19%);
+}
+.pip-window-header button[data-return]::before {
+  clip-path: polygon(12% 81%, 71% 22%, 43% 22%, 43% 12%, 88% 12%, 88% 57%,
+    78% 57%, 78% 29%, 19% 88%);
+}
+#pipcove-window:is(:hover, :has(:focus-visible, input:active)) .pip-window-header button {
+  opacity: 1;
+  pointer-events: auto;
+}
+.pip-window-header button:is(:hover, :focus-visible) {
+  background: rgb(24 28 39 / 22%);
+}
+.pip-window-header button:focus-visible {
+  outline: 2px solid #ffadbd;
+  outline-offset: 1px;
+}
+.pip-resize-edge {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: none;
+}
+#pipcove-window[data-frameless] > .pip-resize-edge {
+  display: block;
+}
+.pip-resize-edge[data-axis="x"] {
+  inset: 0 4px 24px auto;
+  width: 12px;
+  cursor: ew-resize;
+}
+.pip-resize-edge[data-axis="y"] {
+  inset: auto 24px 4px 0;
+  height: 12px;
+  cursor: ns-resize;
+}
+.pip-resize-edge[data-axis="both"] {
+  inset: auto 4px 4px auto;
+  width: 20px;
+  height: 20px;
+  cursor: nwse-resize;
+}
+.pip-resize-edge:focus-visible {
+  outline: 2px solid #ffadbd;
+  outline-offset: -2px;
+}
+#pipcove-window > [data-netflix-pip-stage] {
+  grid-area: 1 / 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+  background: #000;
+}
+#netflix-pip-captions {
+  grid-row: 2;
+  justify-self: center;
+  max-width: 92%;
+  margin-bottom: 8px;
+  z-index: 1;
+  color: #fff;
+  font: 600 clamp(14px, 3.6vw, 28px)/1.22 system-ui, sans-serif;
+  text-align: center;
+  text-shadow: 0 1px 3px #000, 0 0 5px #000, 0 0 9px #000;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+#netflix-pip-controls {
+  --pip-accent: #f50723;
+  --pip-track: #454b5b;
+  --pip-buffered: #747e93;
+  --pip-button: #282d37;
+  --pip-play-size: clamp(50px, 17vh, 64px);
+  grid-area: 1 / 1;
+  z-index: 1;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
+  min-width: 0;
+  color: #f4f6fb;
+  font: 12px system-ui, sans-serif;
+  color-scheme: dark;
+  pointer-events: none;
+}
+#netflix-pip-controls::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 10%, #080a1066 48%, #080a10e8 100%);
+}
+#netflix-pip-controls::before,
+#netflix-pip-controls :is(.pip-playback, .pip-footer) {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+#pipcove-window:is(:hover, :has(:focus-visible, input:active)) > #netflix-pip-controls::before,
+#pipcove-window:is(:hover, :has(:focus-visible, input:active)) :is(.pip-playback, .pip-footer) {
+  opacity: 1;
+}
+#pipcove-window:is(:hover, :has(:focus-visible, input:active)) :is(.pip-playback, .pip-footer) {
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  #netflix-pip-controls::before,
+  #netflix-pip-controls :is(.pip-playback, .pip-footer) {
+    transition: none;
+  }
+}
+#netflix-pip-controls .pip-playback-slot {
+  grid-row: 1;
+  position: relative;
+  margin-top: var(--pip-header-height, 0px);
+}
+#netflix-pip-controls .pip-playback {
+  position: absolute;
+  /* Stay near the video center, with room for the current subtitle. */
+  top: clamp(0px, calc(46vh - var(--pip-header-height, 0px) - var(--pip-play-size) / 2), calc(100% - var(--pip-play-size) - 4px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 2vw, 14px);
+}
+#netflix-pip-controls button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#netflix-pip-controls button:hover {
+  background: var(--pip-button);
+  border-color: #3b4558;
+}
+#netflix-pip-controls .pip-play {
+  width: var(--pip-play-size);
+  height: var(--pip-play-size);
+  border-radius: 50%;
+  background: var(--pip-button);
+}
+#netflix-pip-controls .pip-play:hover {
+  background: #343e50;
+}
+#netflix-pip-controls .pip-icon {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(.5);
+  pointer-events: none;
+}
+#netflix-pip-controls .pip-icon-default[data-loaded] {
+  display: block;
+}
+#netflix-pip-controls button:has(> .pip-icon-default[data-loaded]) .pip-icon-fallback,
+#netflix-pip-controls :is(button:hover, button:focus-visible, .pip-volume:not([data-dismissed]):is(:hover, :focus-within) > button):has(> .pip-icon-hover[data-loaded]) > :is(.pip-icon-default, .pip-icon-fallback) {
+  display: none;
+}
+#netflix-pip-controls :is(button:hover, button:focus-visible, .pip-volume:not([data-dismissed]):is(:hover, :focus-within) > button) > .pip-icon-hover[data-loaded] {
+  display: block;
+}
+#netflix-pip-controls .pip-play[data-playing] > * {
+  display: none !important;
+}
+#netflix-pip-controls .pip-play[data-playing]::before {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 20px;
+  background: linear-gradient(90deg, currentColor 36%, transparent 36% 64%, currentColor 64%);
+}
+#netflix-pip-controls .pip-play[data-playing]:is(:hover, :focus-visible)::before {
+  transform: scale(1.3);
+}
+#netflix-pip-controls .pip-footer {
+  position: relative;
+  grid-row: 3;
+  display: grid;
+  grid-template: 22px 36px / auto minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: center;
+  padding: 0 var(--pip-gutter) 6px;
+}
+#netflix-pip-controls .pip-title {
+  grid-area: 2 / 2;
+  min-width: 0;
+  color: #c8ced9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  white-space: nowrap;
+}
+@media (max-width: 350px) {
+  #netflix-pip-controls .pip-title {
+    display: none;
+  }
+}
+#netflix-pip-controls .pip-position {
+  grid-area: 2 / 1;
+  font: 12px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#netflix-pip-controls .pip-status {
+  grid-area: 2 / 1 / 3 / 3;
+  color: #ffd1d8;
+}
+#netflix-pip-controls .pip-status:not([hidden]) ~ .pip-title {
+  visibility: hidden;
+}
+#netflix-pip-controls input {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+#netflix-pip-controls .pip-seek {
+  grid-area: 1 / 1 / 2 / -1;
+  --pip-track-height: 4px;
+  appearance: none;
+  background: transparent;
+  height: 22px;
+  cursor: pointer;
+}
+#netflix-pip-controls .pip-seek:is(:hover, :focus-visible) {
+  --pip-track-height: 8px;
+}
+#netflix-pip-controls .pip-seek::-webkit-slider-runnable-track {
+  height: var(--pip-track-height);
+  background: linear-gradient(to right,
+    var(--pip-accent) 0 var(--pip-progress, 0%),
+    var(--pip-buffered) var(--pip-progress, 0%) var(--pip-buffer, 0%),
+    var(--pip-track) var(--pip-buffer, 0%) 100%);
+}
+#netflix-pip-controls .pip-seek::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: calc((var(--pip-track-height) - 16px) / 2);
+  border-radius: 50%;
+  background: var(--pip-accent) var(--pip-thumb-image, none) center / contain no-repeat;
+}
+#netflix-pip-controls .pip-seek:disabled {
+  opacity: .5;
+  cursor: default;
+}
+#netflix-pip-controls :focus-visible {
+  outline: 2px solid #ffadbd;
+  outline-offset: 2px;
+}
+#netflix-pip-controls .pip-volume {
+  position: relative;
+  grid-area: 2 / 3;
+  justify-self: end;
+}
+#netflix-pip-controls .pip-volume > button {
+  width: 36px;
+  height: 36px;
+}
+#netflix-pip-controls .pip-volume-panel {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: calc(100% - 1px);
+  transform: translateX(-50%);
+  width: 28px;
+  padding: 6px 0 32px;
+  display: grid;
+  place-items: center;
+  visibility: hidden;
+}
+#netflix-pip-controls .pip-volume-panel::before {
+  content: '';
+  position: absolute;
+  /* Keep a hover path to the speaker while clearing the time readout. */
+  inset: 0 auto 26px;
+  width: 17px;
+  border-radius: 5px;
+  background: #282d37;
+}
+#netflix-pip-controls .pip-volume:not([data-dismissed]):is(:hover, :focus-within) .pip-volume-panel {
+  visibility: visible;
+}
+#netflix-pip-controls .pip-volume-range {
+  position: relative;
+  appearance: none;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 24px;
+  height: 61px;
+  cursor: pointer;
+  background: linear-gradient(to top, var(--pip-accent) var(--pip-volume-level, 0%),
+    var(--pip-track) var(--pip-volume-level, 0%)) center / 6px 49px no-repeat;
+}
+#netflix-pip-controls .pip-volume-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--pip-accent);
+}

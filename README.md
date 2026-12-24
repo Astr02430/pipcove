@@ -1,29 +1,42 @@
-# PiPCove
+# PiPCove 0.1.13
 
-PiPCove opens Netflix in a floating window from Chrome’s **Control your music, videos and more** menu. The floating player has play/pause, volume, a seek slider, ±10-second jumps, and centered text subtitles. When Netflix starts the next episode in the same tab, the floating player follows it.
+[**Try the interactive demo**](https://astr02430.github.io/pipcove/) · [Download 0.1.13](https://github.com/Astr02430/pipcove/releases/tag/v0.1.13) · [Privacy](https://astr02430.github.io/pipcove/Privacy-Policy.html)
+
+PiPCove opens Netflix in a floating window from Chrome’s media controls. Hover or press Tab to reach playback controls, seek by dragging the timeline, or skip ten seconds either way. Text subtitles stay centered and the window follows the next episode when Netflix changes episodes in the same tab.
+
+The [demo](https://astr02430.github.io/pipcove/) runs inside the page with two silent landscape clips. You can try the controls, resize the player, and watch it stay in place through the next episode without installing anything or signing in.
 
 ## Install
 
-1. Download `PiPCove-<version>.zip` from [Releases](https://github.com/Astr02430/pipcove/releases) and extract it.
-2. Open `chrome://extensions`, turn on **Developer mode**, and choose **Load unpacked**.
-3. Select the extracted folder that contains `manifest.json`.
-4. Refresh Netflix and start playing a title. In Chrome’s toolbar, open **Control your music, videos and more**, then choose **Enter picture-in-picture** on the Netflix card. If the button is missing, pause and resume playback, then reopen the menu. Use Netflix’s subtitle menu to choose a track.
-5. Hover over the speaker or focus it with **Tab** to open the vertical volume slider. Click the speaker to mute or unmute. Use the arrow keys on the focused slider to adjust volume and **Escape** to close it.
+1. Use desktop Chrome 121 or later. Download [PiPCove-0.1.13.zip](https://github.com/Astr02430/pipcove/releases/download/v0.1.13/PiPCove-0.1.13.zip) and extract it. Alternatively, download the repository with **Code → Download ZIP**, extract it, and use its `extension` folder.
+2. Go to `chrome://extensions`, turn on **Developer mode**, and click **Load unpacked**. Choose the folder containing `manifest.json`. Disable any other copy of PiPCove.
+3. Refresh Netflix and play a title with your own account. Choose a subtitle track in Netflix.
+4. Open **Control your music, videos and more** on Chrome’s toolbar. Choose **Enter picture-in-picture** on the Netflix card. If the button is missing, pause and resume playback and reopen the menu.
 
-PiPCove requires Chrome 116 or later and access to Netflix through your usual account. If Netflix reloads the full page, use the PiP button again. Netflix’s player interface can change, which may affect the seek slider or episode handoff.
+To update an unpacked copy, close PiP, replace the extension files in the same folder, click **Reload** in Chrome’s extensions page, and refresh Netflix.
 
-## Change or build it locally
+### Optional frameless window on Windows
 
-Load the repository’s `extension/` directory as an unpacked extension. Edit `player.js` for the Chrome media action and floating player, `controls/` for the control artwork, or `manifest.json` for extension metadata. Reload the extension and refresh Netflix after an edit.
+The standard player works without a helper. For the frameless preview on Windows 10 or 11, use the [Windows preview ZIP](https://github.com/Astr02430/pipcove/releases/download/v0.1.13/PiPCove-0.1.13-Windows-preview.zip) and follow the [setup and removal instructions](windows/README.md). This optional mode requires native messaging permission. Drag the site label to move the window and drag its right edge, bottom edge, or lower-right corner to resize.
 
-For a release, increment the version in `extension/manifest.json` and create a ZIP of the contents of `extension/` plus the repository’s `LICENSE` file. Keep `manifest.json` at the archive root. Attach the ZIP to the GitHub Release and use the same Chrome Web Store item when publishing a store update.
+## Controls
 
-## Privacy
+| Action | Shortcut |
+| --- | --- |
+| Play or pause | Space or K |
+| Jump ten seconds | ← or → |
+| Adjust volume | ↑ or ↓ |
+| Mute or unmute | M |
+| Focus controls | Tab |
 
-Playback details and visible captions are used locally to keep the floating player in sync. Read the [privacy policy](https://astr02430.github.io/pipcove/Privacy-Policy.html).
+Hover over the speaker or focus it to show the vertical volume slider. On the demo page, **C** toggles captions and **N** moves to the second clip.
 
-PiPCove is an independent project for Netflix viewers.
+Netflix may change its player interface. If the page reloads completely, reopen PiP from Chrome’s media controls.
 
-## License
+## Development
 
-PiPCove is available under the [MIT License](LICENSE).
+Load `extension/` unpacked. Edit `extension/player.js` for the player or `extension/controls/` for the SVG artwork. Reload the extension in Chrome and refresh Netflix to test changes.
+
+GitHub Pages serves `index.html` from the root of `main`. Open it locally to test the demo. The demo shares the extension’s SVGs and keeps a copy of its player CSS in `player-controls.css`. The two local clips use photographs credited on the demo page.
+
+PiPCove is an independent project for Netflix viewers. The code is available under the [MIT License](LICENSE).
