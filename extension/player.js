@@ -3,14 +3,19 @@
   const mediaSession = navigator.mediaSession;
   const pictureInPicture = window.documentPictureInPicture;
   if (!mediaSession || !pictureInPicture) return;
+  const pipAction = 'enterpictureinpicture';
+  const playbackEvents = ['loadedmetadata', 'playing', 'pause', 'emptied'];
   let opening = false;
   let registered = false;
+  let registrationTimer;
+  let actionSupported = true;
+  let declaredPlaybackState;
 
   function findWatchVideo() {
-    const player = document.querySelector(playerSelector);
-    const videos = [...(player ?? document).querySelectorAll('video')]
+    const videos = [...document.querySelectorAll('video')]
       .filter(video => video.videoWidth > 0 && !video.ended);
-    return videos.find(video => !video.paused) ?? videos[0];
+    const inPlayer = videos.filter(video => video.closest(playerSelector));
+    return inPlayer.find(video => !video.paused) ?? videos.find(video => !video.paused) ?? inPlayer[0] ?? videos[0];
   }
 
   async function enterFromMediaControls(details) {
@@ -29,29 +34,45 @@
     }
   }
 
-  function updateMediaAction() {
-    const available = location.pathname.startsWith('/watch/') &&
-      Boolean(pictureInPicture.window || findWatchVideo());
-    if (available === registered) return;
+  function updateMediaAction(refresh = false) {
+    if (!actionSupported) return;
+    const available = location.pathname.startsWith('/watch/');
+    if (!available && !registered) return;
     try {
-      mediaSession.setActionHandler('enterpictureinpicture', available ? enterFromMediaControls : null);
+      const video = pictureInPicture.window?.document.querySelector('video') ?? findWatchVideo();
+      const playbackState = available && video ? (video.paused ? 'paused' : 'playing') : 'none';
+      if (mediaSession.playbackState === 'none' || mediaSession.playbackState === declaredPlaybackState) {
+        if (mediaSession.playbackState !== playbackState) mediaSession.playbackState = playbackState;
+        declaredPlaybackState = playbackState;
+      }
+      // A fresh registration resends the action after Chrome routes the new playback session.
+      if (refresh && available && registered) mediaSession.setActionHandler(pipAction, null);
+      mediaSession.setActionHandler(pipAction, available ? enterFromMediaControls : null);
       registered = available;
     } catch (error) {
+      actionSupported = false;
       console.warn('PiPCove could not register the Chrome media control.', error);
-      document.removeEventListener('playing', updateMediaAction, true);
-      document.removeEventListener('loadedmetadata', updateMediaAction, true);
-      window.navigation?.removeEventListener('currententrychange', updateMediaAction);
     }
   }
 
-  document.addEventListener('playing', updateMediaAction, true);
-  document.addEventListener('loadedmetadata', updateMediaAction, true);
-  window.navigation?.addEventListener('currententrychange', updateMediaAction);
-  updateMediaAction();
+  function refreshMediaAction(event) {
+    if (!actionSupported || (event.type === 'visibilitychange' && document.hidden)) return;
+    if (playbackEvents.includes(event.type) && event.target.localName !== 'video') return;
+    updateMediaAction();
+    clearTimeout(registrationTimer);
+    if (!location.pathname.startsWith('/watch/')) return;
+    registrationTimer = setTimeout(() => updateMediaAction(true), 800);
+  }
+
+  for (const event of playbackEvents) document.addEventListener(event, refreshMediaAction, true);
+  document.addEventListener('visibilitychange', refreshMediaAction);
+  window.navigation?.addEventListener('currententrychange', refreshMediaAction);
+  refreshMediaAction({ type: 'init' });
 
   async function openFloatingPlayer(video) {
-    const pip = await pictureInPicture.requestWindow({ width: 640, height: 424 });
-    if (!video.isConnected || !location.pathname.startsWith('/watch/')) {
+    const pip = await pictureInPicture.requestWindow({ width: 640, height: 360 });
+    if (!video.isConnected) video = findWatchVideo();
+    if (!video || !location.pathname.startsWith('/watch/')) {
       pip.close();
       return;
     }
@@ -92,15 +113,121 @@
 
     const stylesheet = new pip.CSSStyleSheet();
     stylesheet.replaceSync(`
-      body:has(> #netflix-pip-controls) {
-        display: grid !important;
-        grid-template: minmax(0, 1fr) 68px / minmax(0, 1fr);
-        width: 100vw;
-        height: 100vh;
+      body:has(> #pipcove-window) {
+        overflow: hidden;
         margin: 0;
         background: #000;
       }
-      body > [data-netflix-pip-stage] {
+      #pipcove-window {
+        --pip-gutter: clamp(10px, 2.4vw, 16px);
+        position: fixed;
+        inset: 0;
+        display: grid;
+        grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+        overflow: hidden;
+        border-radius: 0 0 clamp(10px, 2.2vw, 14px) clamp(10px, 2.2vw, 14px);
+        background: #000;
+      }
+      #pipcove-window[data-frameless] {
+        --pip-header-height: 36px;
+        border-radius: clamp(10px, 2.2vw, 14px);
+      }
+      .pip-window-header:not([hidden]) {
+        position: absolute;
+        inset: 0 0 auto;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        height: var(--pip-header-height);
+        padding: 0 var(--pip-gutter);
+        color: #fff;
+        font: 600 12px system-ui, sans-serif;
+        text-shadow: 0 1px 3px #000, 0 0 8px #000;
+        pointer-events: none;
+      }
+      .pip-window-header > span {
+        align-self: stretch;
+        display: flex;
+        align-items: center;
+        flex: 1;
+        margin-inline-end: auto;
+        pointer-events: auto;
+        cursor: grab;
+        user-select: none;
+        touch-action: none;
+      }
+      .pip-window-header > span:active { cursor: grabbing; }
+      .pip-window-header button {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 30px;
+        padding: 0;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+        opacity: 0;
+      }
+      .pip-window-header button::before {
+        content: '';
+        width: 18px;
+        height: 18px;
+        background: currentColor;
+        clip-path: polygon(19% 12%, 50% 43%, 81% 12%, 88% 19%, 57% 50%, 88% 81%,
+          81% 88%, 50% 57%, 19% 88%, 12% 81%, 43% 50%, 12% 19%);
+      }
+      .pip-window-header button[data-return]::before {
+        clip-path: polygon(12% 81%, 71% 22%, 43% 22%, 43% 12%, 88% 12%, 88% 57%,
+          78% 57%, 78% 29%, 19% 88%);
+      }
+      #pipcove-window:is(:hover, :has(:focus-visible, input:active)) .pip-window-header button {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      .pip-window-header button:is(:hover, :focus-visible) {
+        background: rgb(24 28 39 / 22%);
+      }
+      .pip-window-header button:focus-visible {
+        outline: 2px solid #ffadbd;
+        outline-offset: 1px;
+      }
+      .pip-resize-edge {
+        display: none;
+        position: absolute;
+        z-index: 3;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        touch-action: none;
+      }
+      #pipcove-window[data-frameless] > .pip-resize-edge {
+        display: block;
+      }
+      .pip-resize-edge[data-axis="x"] {
+        inset: 0 4px 24px auto;
+        width: 12px;
+        cursor: ew-resize;
+      }
+      .pip-resize-edge[data-axis="y"] {
+        inset: auto 24px 4px 0;
+        height: 12px;
+        cursor: ns-resize;
+      }
+      .pip-resize-edge[data-axis="both"] {
+        inset: auto 4px 4px auto;
+        width: 20px;
+        height: 20px;
+        cursor: nwse-resize;
+      }
+      .pip-resize-edge:focus-visible {
+        outline: 2px solid #ffadbd;
+        outline-offset: -2px;
+      }
+      #pipcove-window > [data-netflix-pip-stage] {
         grid-area: 1 / 1;
         display: block;
         width: 100%;
@@ -111,11 +238,10 @@
         background: #000;
       }
       #netflix-pip-captions {
-        grid-area: 1 / 1;
-        align-self: end;
+        grid-row: 2;
         justify-self: center;
         max-width: 92%;
-        margin-bottom: clamp(12px, 4vh, 26px);
+        margin-bottom: 8px;
         z-index: 1;
         color: #fff;
         font: 600 clamp(14px, 3.6vw, 28px)/1.22 system-ui, sans-serif;
@@ -127,45 +253,87 @@
       }
       #netflix-pip-controls {
         --pip-accent: #f50723;
-        --pip-track: #808080;
-        --pip-buffered: #d2d2d2;
-        grid-area: 2 / 1;
+        --pip-track: #454b5b;
+        --pip-buffered: #747e93;
+        --pip-button: #282d37;
+        --pip-play-size: clamp(50px, 17vh, 64px);
+        grid-area: 1 / 1;
+        z-index: 1;
         display: grid;
-        grid-template: 23px minmax(0, 1fr) / minmax(112px, 1fr) minmax(0, 1fr) minmax(112px, 1fr);
-        column-gap: 8px;
-        align-items: center;
-        padding: 2px 12px 5px;
-        box-sizing: border-box;
-        background: #15151a;
-        color: #f7f5f4;
-        border-top: 1px solid #36323b;
+        grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
+        min-width: 0;
+        color: #f4f6fb;
         font: 12px system-ui, sans-serif;
         color-scheme: dark;
+        pointer-events: none;
+      }
+      #netflix-pip-controls::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, transparent 10%, #080a1066 48%, #080a10e8 100%);
+      }
+      #netflix-pip-controls::before,
+      #netflix-pip-controls :is(.pip-playback, .pip-footer) {
+        opacity: 0;
+        transition: opacity 160ms ease;
+      }
+      #pipcove-window:is(:hover, :has(:focus-visible, input:active)) > #netflix-pip-controls::before,
+      #pipcove-window:is(:hover, :has(:focus-visible, input:active)) :is(.pip-playback, .pip-footer) {
+        opacity: 1;
+      }
+      #pipcove-window:is(:hover, :has(:focus-visible, input:active)) :is(.pip-playback, .pip-footer) {
+        pointer-events: auto;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #netflix-pip-controls::before,
+        #netflix-pip-controls :is(.pip-playback, .pip-footer) {
+          transition: none;
+        }
+      }
+      #netflix-pip-controls .pip-playback-slot {
+        grid-row: 1;
+        position: relative;
+        margin-top: var(--pip-header-height, 0px);
       }
       #netflix-pip-controls .pip-playback {
+        position: absolute;
+        /* Stay near the video center, with room for the current subtitle. */
+        top: clamp(0px, calc(46vh - var(--pip-header-height, 0px) - var(--pip-play-size) / 2), calc(100% - var(--pip-play-size) - 4px));
+        left: 50%;
+        transform: translateX(-50%);
         display: flex;
         align-items: center;
-        gap: 2px;
+        gap: clamp(6px, 2vw, 14px);
       }
       #netflix-pip-controls button {
         position: relative;
         display: grid;
         place-items: center;
         flex: none;
-        width: 36px;
-        height: 36px;
+        width: 40px;
+        height: 40px;
         padding: 0;
         background: transparent;
         color: inherit;
         border: 1px solid transparent;
-        border-radius: 8px;
+        border-radius: 10px;
         font: inherit;
         cursor: pointer;
         white-space: nowrap;
       }
       #netflix-pip-controls button:hover {
-        background: #302b35;
-        border-color: #413a47;
+        background: var(--pip-button);
+        border-color: #3b4558;
+      }
+      #netflix-pip-controls .pip-play {
+        width: var(--pip-play-size);
+        height: var(--pip-play-size);
+        border-radius: 50%;
+        background: var(--pip-button);
+      }
+      #netflix-pip-controls .pip-play:hover {
+        background: #343e50;
       }
       #netflix-pip-controls .pip-icon {
         display: none;
@@ -198,35 +366,41 @@
       #netflix-pip-controls .pip-play[data-playing]:is(:hover, :focus-visible)::before {
         transform: scale(1.3);
       }
+      #netflix-pip-controls .pip-footer {
+        position: relative;
+        grid-row: 3;
+        display: grid;
+        grid-template: 22px 36px / auto minmax(0, 1fr) auto;
+        gap: 0 12px;
+        align-items: center;
+        padding: 0 var(--pip-gutter) 6px;
+      }
       #netflix-pip-controls .pip-title {
-        text-align: center;
+        grid-area: 2 / 2;
+        min-width: 0;
+        color: #c8ced9;
         overflow: hidden;
         text-overflow: ellipsis;
+        text-align: center;
         white-space: nowrap;
-        font-weight: 550;
       }
-      @media (max-width: 440px) {
-        #netflix-pip-controls {
-          grid-template-columns: max-content minmax(60px, 1fr);
-        }
+      @media (max-width: 350px) {
         #netflix-pip-controls .pip-title {
           display: none;
         }
       }
-      #netflix-pip-controls .pip-timeline {
-        grid-column: 1 / -1;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        min-width: 0;
-        padding-inline-end: 32px;
-      }
       #netflix-pip-controls .pip-position {
+        grid-area: 2 / 1;
         font: 12px/1 system-ui, sans-serif;
         font-variant-numeric: tabular-nums;
-        min-width: 4ch;
-        text-align: end;
         white-space: nowrap;
+      }
+      #netflix-pip-controls .pip-status {
+        grid-area: 2 / 1 / 3 / 3;
+        color: #ffd1d8;
+      }
+      #netflix-pip-controls .pip-status:not([hidden]) ~ .pip-title {
+        visibility: hidden;
       }
       #netflix-pip-controls input {
         width: 100%;
@@ -234,6 +408,7 @@
         margin: 0;
       }
       #netflix-pip-controls .pip-seek {
+        grid-area: 1 / 1 / 2 / -1;
         --pip-track-height: 4px;
         appearance: none;
         background: transparent;
@@ -256,29 +431,33 @@
         height: 16px;
         margin-top: calc((var(--pip-track-height) - 16px) / 2);
         border-radius: 50%;
-        background: var(--pip-accent) var(--pip-thumb-image, none) center no-repeat;
+        background: var(--pip-accent) var(--pip-thumb-image, none) center / contain no-repeat;
       }
       #netflix-pip-controls .pip-seek:disabled {
         opacity: .5;
         cursor: default;
       }
       #netflix-pip-controls :focus-visible {
-        outline: 2px solid #ffa49a;
+        outline: 2px solid #ffadbd;
         outline-offset: 2px;
       }
       #netflix-pip-controls .pip-volume {
         position: relative;
-        grid-column: -2 / -1;
+        grid-area: 2 / 3;
         justify-self: end;
+      }
+      #netflix-pip-controls .pip-volume > button {
+        width: 36px;
+        height: 36px;
       }
       #netflix-pip-controls .pip-volume-panel {
         position: absolute;
         z-index: 2;
         left: 50%;
-        bottom: calc(100% - 2px);
+        bottom: calc(100% - 1px);
         transform: translateX(-50%);
         width: 28px;
-        padding: 6px 0;
+        padding: 6px 0 32px;
         display: grid;
         place-items: center;
         visibility: hidden;
@@ -286,10 +465,11 @@
       #netflix-pip-controls .pip-volume-panel::before {
         content: '';
         position: absolute;
-        inset: 0 auto;
+        /* Keep a hover path to the speaker while clearing the time readout. */
+        inset: 0 auto 26px;
         width: 17px;
-        border-radius: 2px;
-        background: #262626;
+        border-radius: 5px;
+        background: #282d37;
       }
       #netflix-pip-controls .pip-volume:not([data-dismissed]):is(:hover, :focus-within) .pip-volume-panel {
         visibility: visible;
@@ -313,6 +493,10 @@
         background: var(--pip-accent);
       }
     `);
+
+    const player = doc.createElement('main');
+    player.id = 'pipcove-window';
+    player.setAttribute('aria-label', 'PiPCove player');
 
     const bar = doc.createElement('div');
     bar.id = 'netflix-pip-controls';
@@ -359,9 +543,6 @@
     const play = createControlButton('Play', 'play', '▶');
     play.className = 'pip-play';
 
-    const timeline = doc.createElement('div');
-    timeline.className = 'pip-timeline';
-
     const seek = doc.createElement('input');
     seek.type = 'range';
     seek.className = 'pip-seek';
@@ -374,10 +555,9 @@
     position.setAttribute('aria-hidden', 'true');
 
     const seekStatus = doc.createElement('span');
-    seekStatus.className = 'pip-position';
+    seekStatus.className = 'pip-status';
     seekStatus.setAttribute('role', 'status');
     seekStatus.hidden = true;
-    timeline.append(seek, position, seekStatus);
 
     const rewind = createControlButton('Rewind 10 seconds', 'rewind', '−10s');
     const forward = createControlButton('Fast forward 10 seconds', 'forward', '+10s');
@@ -400,11 +580,16 @@
 
     const playback = doc.createElement('div');
     playback.className = 'pip-playback';
-    playback.append(play, rewind, forward);
+    playback.append(rewind, play, forward);
+    const playbackSlot = doc.createElement('div');
+    playbackSlot.className = 'pip-playback-slot';
+    playbackSlot.append(playback);
 
     const titleLabel = doc.createElement('span');
     titleLabel.className = 'pip-title';
-    bar.append(timeline, playback, titleLabel, volumeControls);
+    const footer = doc.createElement('div');
+    footer.className = 'pip-footer';
+    footer.append(seek, position, seekStatus, titleLabel, volumeControls);
 
     const captions = doc.createElement('div');
     captions.id = 'netflix-pip-captions';
@@ -414,6 +599,70 @@
 
     const listeners = new pip.AbortController();
     const options = { signal: listeners.signal };
+    const header = doc.createElement('header');
+    header.className = 'pip-window-header';
+    const site = doc.createElement('span');
+    site.className = 'pip-drag-handle';
+    site.title = 'Drag to move PiP';
+    site.textContent = location.hostname;
+    header.append(site);
+    for (const [label, returnToTab] of [
+      ['Back to Netflix tab', true], ['Close Picture-in-Picture', false],
+    ]) {
+      const button = doc.createElement('button');
+      button.type = 'button';
+      button.title = label;
+      button.setAttribute('aria-label', label);
+      button.toggleAttribute('data-return', returnToTab);
+      button.addEventListener('click', () => {
+        pip.close();
+        if (returnToTab) window.focus();
+      }, options);
+      header.append(button);
+    }
+    const frameRoot = document.documentElement;
+    function syncWindowHeader() {
+      const frameless = frameRoot.hasAttribute('data-pipcove-frameless');
+      header.hidden = !frameless;
+      player.toggleAttribute('data-frameless', frameless);
+    }
+    const frameObserver = new pip.MutationObserver(syncWindowHeader);
+    frameObserver.observe(frameRoot, { attributeFilter: ['data-pipcove-frameless'] });
+    syncWindowHeader();
+    const resizeEdges = doc.createDocumentFragment();
+    for (const axis of ['x', 'y', 'both']) {
+      const corner = axis === 'both';
+      const edge = doc.createElement(corner ? 'button' : 'div');
+      edge.className = 'pip-resize-edge';
+      edge.dataset.axis = axis;
+      if (corner) {
+        edge.type = 'button';
+        edge.setAttribute('aria-label', 'Resize picture-in-picture with the arrow keys');
+        const steps = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] };
+        edge.addEventListener('keydown', event => {
+          if (!Object.hasOwn(steps, event.key) || event.altKey || event.ctrlKey || event.metaKey ||
+              !pip.navigator.userActivation.isActive) return;
+          event.preventDefault();
+          event.stopPropagation();
+          pip.resizeBy(...steps[event.key]);
+        }, options);
+      }
+      let drag;
+      edge.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || !event.isPrimary) return;
+        drag = { id: event.pointerId, x: event.screenX, y: event.screenY };
+        edge.setPointerCapture(event.pointerId);
+      }, options);
+      edge.addEventListener('pointerup', event => {
+        if (drag?.id !== event.pointerId) return;
+        const dx = axis === 'y' ? 0 : event.screenX - drag.x;
+        const dy = axis === 'x' ? 0 : event.screenY - drag.y;
+        drag = undefined;
+        if ((dx || dy) && pip.navigator.userActivation.isActive) pip.resizeBy(dx, dy);
+      }, options);
+      edge.addEventListener('lostpointercapture', () => { drag = undefined; }, options);
+      resizeEdges.append(edge);
+    }
     let seekTimeout;
     let previewingSeek = false;
     let captionFrame;
@@ -423,9 +672,13 @@
 
     function updateTitle() {
       const source = document.querySelector('[data-uia="video-title"]');
-      const text = source?.innerText?.replace(/\s+/g, ' ').trim() ?? '';
-      if (titleLabel.textContent !== text) titleLabel.textContent = text;
-      titleLabel.hidden = !text;
+      const pageTitle = source && [...source.childNodes].map(node => node.textContent.trim()).filter(Boolean).join(' ');
+      const title = (pageTitle || mediaSession.metadata?.title || '').replace(/\s+/g, ' ').trim();
+      if (titleLabel.textContent !== title) {
+        titleLabel.textContent = title;
+        titleLabel.title = title;
+      }
+      titleLabel.hidden = !title;
     }
 
     function syncCaptions() {
@@ -493,12 +746,18 @@
       seek.style.setProperty('--pip-progress', `${progress}%`);
       seek.style.setProperty('--pip-buffer', `${buffered}%`);
 
+      const elapsed = formatTime(value);
+      const total = formatTime(duration);
+      position.textContent = `${elapsed} / ${total}`;
+      seek.setAttribute('aria-valuetext', `${elapsed} of ${total}`);
+    }
+
+    function formatTime(value) {
       const seconds = Math.floor(value);
       const hours = Math.floor(seconds / 3600);
       const minutes = Math.floor(seconds / 60) % 60;
       const remainder = String(seconds % 60).padStart(2, '0');
-      position.textContent = hours ? `${hours}:${String(minutes).padStart(2, '0')}:${remainder}` : `${minutes}:${remainder}`;
-      seek.setAttribute('aria-valuetext', position.textContent);
+      return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${remainder}` : `${minutes}:${remainder}`;
     }
 
     function updateVolume() {
@@ -648,11 +907,22 @@
     }
     doc.addEventListener('keydown', event => {
       if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
-          event.target.closest?.('input, textarea, select, [contenteditable]')) return;
+          event.target.closest?.('input, textarea, select, [contenteditable], .pip-resize-edge')) return;
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
         event.stopPropagation();
         requestNetflixSeek(event.key, event.key === 'ArrowLeft' ? 37 : 39);
+      } else if (event.key.toLowerCase() === 'k' || (event.code === 'Space' && !event.target.closest?.('button'))) {
+        event.preventDefault();
+        play.click();
+      } else if (event.key.toLowerCase() === 'm') {
+        event.preventDefault();
+        mute.click();
+      } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        event.preventDefault();
+        const currentVolume = video.muted ? 0 : video.volume;
+        video.volume = Math.min(1, Math.max(0, currentVolume + (event.key === 'ArrowUp' ? .1 : -.1)));
+        video.muted = video.volume === 0;
       }
     }, { ...options, capture: true });
 
@@ -664,11 +934,11 @@
 
     function bindVideo() {
       mediaListeners?.abort();
-      for (const url of controlAssets.values()) URL.revokeObjectURL(url);
       mediaListeners = new pip.AbortController();
       const mediaOptions = { signal: mediaListeners.signal };
       for (const event of ['play', 'pause']) {
         video.addEventListener(event, updatePlayButton, mediaOptions);
+        video.addEventListener(event, () => updateMediaAction(), mediaOptions);
       }
       video.addEventListener('ended', () => {
         updatePlayButton();
@@ -740,7 +1010,7 @@
       video.before(returnPoint);
       video.removeAttribute('style');
       video.setAttribute('data-netflix-pip-stage', '');
-      doc.body.prepend(video);
+      player.prepend(video);
       bindVideo();
       watchCaptions();
       updateTitle();
@@ -759,8 +1029,10 @@
       pip.cancelAnimationFrame(handoffFrame);
       captionObserver.disconnect();
       episodeObserver.disconnect();
+      frameObserver.disconnect();
       listeners.abort();
       mediaListeners?.abort();
+      for (const url of controlAssets.values()) URL.revokeObjectURL(url);
       if (returnPoint) {
         restoreVideoStyling();
         if (returnPoint.isConnected) returnPoint.replaceWith(video);
@@ -768,7 +1040,9 @@
       updateMediaAction();
     }, { once: true });
 
-    doc.body.append(captions, bar);
+    bar.append(playbackSlot, captions, footer);
+    player.append(header, bar, resizeEdges);
+    doc.body.append(player);
     document.addEventListener('playing', onPlaying, { ...options, capture: true });
     episodeObserver.observe(document.body, { childList: true, characterData: true, subtree: true });
     try {

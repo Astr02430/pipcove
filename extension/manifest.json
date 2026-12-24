@@ -2,9 +2,13 @@
   "manifest_version": 3,
   "name": "PiPCove - Picture-in-Picture for Netflix",
   "short_name": "PiPCove",
-  "version": "0.1.4",
+  "version": "0.1.13",
   "description": "Netflix PiP with centered text subtitles, playback controls, and automatic next-episode handoff.",
-  "minimum_chrome_version": "116",
+  "minimum_chrome_version": "121",
+  "permissions": ["storage"],
+  "optional_permissions": ["nativeMessaging"],
+  "action": { "default_title": "PiPCove settings", "default_popup": "settings.html" },
+  "background": { "service_worker": "frameless.js" },
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
@@ -20,7 +24,7 @@
     {
       "matches": ["https://www.netflix.com/*", "https://netflix.com/*"],
       "js": ["player.js"],
-      "run_at": "document_idle",
+      "run_at": "document_start",
       "world": "MAIN"
     }
   ],

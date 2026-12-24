@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>PiPCove settings</title>
+  <style>
+    :root { color-scheme: light dark; font: 14px system-ui, sans-serif; }
+    body { width: 288px; margin: 0; padding: 16px; }
+    h1 { font-size: 16px; margin: 0 0 14px; }
+    label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+    input { margin: 0; width: 16px; height: 16px; }
+    p { margin: 8px 0 0; line-height: 1.45; }
+  </style>
+  <script src="settings.js" defer></script>
+</head>
+<body>
+  <h1>PiPCove</h1>
+  <label><input id="frameless" type="checkbox" disabled> Frameless window</label>
+  <p id="status" role="status">Checking settings…</p>
+</body>
+</html>
